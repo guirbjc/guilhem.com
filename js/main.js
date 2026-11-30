@@ -72,6 +72,26 @@
   });
 })();
 
+// ---------- LOGO LOOP : défilement au doigt ----------
+(function(){
+  const track=document.querySelector('.logoloop-track');
+  if(!track)return;
+  let drag=0,lastX=null;
+  track.addEventListener('touchstart',e=>{
+    lastX=e.touches[0].clientX;
+    track.style.animationPlayState='paused';
+  },{passive:true});
+  track.addEventListener('touchmove',e=>{
+    if(lastX===null)return;
+    const x=e.touches[0].clientX;
+    drag+=(x-lastX);lastX=x;
+    track.style.setProperty('--drag',drag+'px');
+  },{passive:true});
+  track.addEventListener('touchend',()=>{
+    lastX=null;track.style.animationPlayState='running';
+  });
+})();
+
 // ---------- EFFET TACTILE : couleur au passage du doigt ----------
 (function(){
   if(!document.querySelector('.tile'))return;
