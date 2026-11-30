@@ -119,7 +119,6 @@ nav a:hover,nav a.active{background:var(--azur);color:#fff;}
   to{transform:rotateY(360deg);}
 }
 
-/* ---------- tech text (version douce) ---------- */
 /* ---------- tech text (version douce + vague souris) ---------- */
 .tech-letter{
   display:inline-block;
@@ -308,6 +307,8 @@ nav a:hover,nav a.active{background:var(--azur);color:#fff;}
   background:var(--azur);
 }
 #photographie {scroll-margin-top: 150px;}
+/* ---------- web - tant qu'il n'y aura qu'une seule ligne de projet ---------- */
+main.grid {min-height: 50vh;}
 
 /* ---------- lightbox ---------- */
 .lightbox{
