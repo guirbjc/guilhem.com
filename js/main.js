@@ -47,6 +47,191 @@
     !!e.target.closest('a,.tile,button'));});
 })();
 
+// ---------- HERO : inclinaison vers la souris + saisie au clic droit maintenu ----------
+(function(){
+  const tilt=document.querySelector('.hero-logo-tilt');
+  if(!tilt||!matchMedia('(hover:hover)').matches)return;
+  const logo=tilt.querySelector('.hero-logo')||tilt;
+
+  const HOLD_DELAY=150;  // ms de maintien du clic droit avant la saisie
+  const DRAG_SPEED=.5;   // degrés de rotation par pixel de déplacement
+
+  let tx=0,ty=0,cx=0,cy=0;
+  let holdTimer=null,dragging=false,spin=null,lastE=null;
+
+  // Inclinaison vers la souris (suspendue pendant la saisie)
+  addEventListener('mousemove',e=>{
+    if(dragging){
+      // Horizontal : fait avancer/reculer la rotation automatique (spin3d)
+      if(spin){
+        const D=spin.effect.getComputedTiming().duration;
+        let t=spin.currentTime+e.movementX*DRAG_SPEED/360*D;
+        spin.currentTime=((t%D)+D)%D;   // reste positif : l'animation continue de s'appliquer
+      }
+      // Vertical : bascule du logo
+      tx-=e.movementY*DRAG_SPEED;
+      cx=tx;
+      return;
+    }
+    lastE=e;
+    const r=tilt.getBoundingClientRect();
+    const dx=e.clientX-(r.left+r.width/2);
+    const dy=e.clientY-(r.top+r.height/2);
+    const norm=Math.max(innerWidth,innerHeight)/2;
+    tx=(dy/norm)*-14;
+    ty=(dx/norm)*14;
+  });
+
+  // Début de la saisie
+  tilt.addEventListener('mousedown',e=>{
+    if(e.button!==2)return;
+    holdTimer=setTimeout(()=>{
+      spin=logo.getAnimations().find(a=>a.animationName==='spin3d')||null;
+      if(spin)spin.pause();            // fige la rotation à l'angle actuel
+      dragging=true;
+      tx=cx;
+      tilt.classList.add('is-held');
+    },HOLD_DELAY);
+  });
+
+  // Fin de la saisie
+  function release(){
+    clearTimeout(holdTimer);
+    if(!dragging)return;
+    dragging=false;
+    tilt.classList.remove('is-held');
+    if(spin){spin.play();spin=null;}   // reprend depuis l'angle atteint
+    const wrap=a=>((a+180)%360+360)%360-180;
+    cx=wrap(cx);                       // évite de "dé-tourner" sur plusieurs tours
+    tx=0;ty=0;                         // retour en douceur vers l'inclinaison normale
+    if(lastE)dispatchEvent(new MouseEvent('mousemove',{clientX:lastE.clientX,clientY:lastE.clientY}));
+  }
+  addEventListener('mouseup',e=>{if(e.button===2)release();});
+  addEventListener('blur',release);
+
+  // Pas de menu contextuel sur le logo, ni au relâchement d'une saisie
+  addEventListener('contextmenu',e=>{
+    if(dragging||e.target.closest('.hero-logo-tilt'))e.preventDefault();
+  });
+
+  (function loop(){
+    if(!dragging){
+      cx+=(tx-cx)*.06;
+      cy+=(ty-cy)*.06;
+    }
+    tilt.style.setProperty('--tx',cx.toFixed(2)+'deg');
+    tilt.style.setProperty('--ty',cy.toFixed(2)+'deg');
+    requestAnimationFrame(loop);
+  })();
+})();
+
+// ---------- TITRES : révélation lettre par lettre + vague sous la souris ----------
+(function(){
+  const titles=[...document.querySelectorAll('h1,h2,h3')];
+  if(!titles.length)return;
+
+  const STAGGER=30;      // ms entre chaque lettre
+  const REVEAL_TIME=900; // durée de la transition CSS d'une lettre (à ajuster)
+
+  // Découpe récursive : <em>, <br>… sont préservés ET splittés
+  function splitNode(node,parent){
+    [...node.childNodes].forEach(n=>{
+      if(n.nodeType===3){
+        [...n.textContent].forEach(ch=>{
+          const s=document.createElement('span');
+          s.className='tech-letter';
+          s.textContent=ch===' '?'\u00A0':ch;
+          parent.appendChild(s);
+        });
+      }else{
+        const clone=n.cloneNode(false);
+        parent.appendChild(clone);
+        splitNode(n,clone);
+      }
+    });
+  }
+
+  titles.forEach(t=>{
+    if(t.dataset.tech)return;
+    t.dataset.tech='on';
+    const frag=document.createDocumentFragment();
+    splitNode(t,frag);
+    t.textContent='';
+    t.appendChild(frag);
+
+    // Les lettres dans un <em> n'ont pas d'animation d'apparition.
+    // Seules les autres lettres comptent pour le délai (pas de "trou" dans la vague).
+    let i=0;
+    t.querySelectorAll('.tech-letter').forEach(s=>{
+      if(s.closest('em')){
+        s.classList.add('tech-skip');
+      }else{
+        s.style.transitionDelay=(i++*STAGGER)+'ms';
+      }
+    });
+    t._animCount=i;
+  });
+
+  // Révélation au scroll + suppression des délais une fois terminée
+  const io=new IntersectionObserver(entries=>entries.forEach(e=>{
+    if(!e.isIntersecting)return;
+    const t=e.target;
+    t.classList.add('tech-in');
+    io.unobserve(t);
+    const letters=t.querySelectorAll('.tech-letter:not(.tech-skip)');
+    setTimeout(()=>{ // révélation finie : on libère les transitions pour le hover
+      letters.forEach(s=>s.style.transitionDelay='0ms');
+    },t._animCount*STAGGER+REVEAL_TIME);
+  }),{threshold:.3});
+  titles.forEach(t=>io.observe(t));
+
+  // Kick au clic
+  document.addEventListener('click',e=>{
+    const t=e.target.closest('h1,h2,h3');
+    if(!t)return;
+    t.classList.remove('tech-kick');
+    void t.offsetWidth;
+    t.classList.add('tech-kick');
+  });
+
+  // Vague de lettres sous la souris
+  if(!matchMedia('(hover:hover)').matches)return;
+  let mx=-9999,my=-9999;
+  addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+  const R=120; // rayon d'influence en px
+
+  (function loop(){
+    titles.forEach(t=>{
+      const tr=t.getBoundingClientRect();
+      if(my<tr.top-R||my>tr.bottom+R||mx<tr.left-R||mx>tr.right+R){
+        if(t._waveOn){
+          t.querySelectorAll('.tech-letter').forEach(s=>{
+            s.style.setProperty('--lift','0px');
+            s.style.setProperty('--w','1');
+          });
+          t._waveOn=false;
+        }
+        return;
+      }
+      t._waveOn=true;
+      t.querySelectorAll('.tech-letter').forEach(s=>{
+        const r=s.getBoundingClientRect();
+        if(!r.width)return;
+        const d=Math.hypot(mx-(r.left+r.width/2),my-(r.top+r.height/2));
+        if(d<R){
+          const f=1-d/R;
+          s.style.setProperty('--lift',(-14*f*f)+'px');
+          s.style.setProperty('--w',(1+.12*f).toFixed(3));
+        }else{
+          s.style.setProperty('--lift','0px');
+          s.style.setProperty('--w','1');
+        }
+      });
+    });
+    requestAnimationFrame(loop);
+  })();
+})();
+
 // ---------- MARQUEE : défilement au doigt ----------
 (function(){
   const marquee=document.querySelector('.marquee span');
