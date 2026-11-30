@@ -234,26 +234,21 @@
 
 // ---------- MARQUEE : défilement au doigt ----------
 (function(){
-  const marquee=document.querySelector('.marquee span');
-  if(!marquee)return;
-  // --- boucle parfaite : on s'assure que le contenu est doublé à l'identique ---
-  if(!marquee.dataset.loop){
-    marquee.textContent=marquee.textContent+marquee.textContent;
-    marquee.dataset.loop='done';
-  }
+  const track=document.querySelector('.marquee-track');
+  if(!track)return;
   let drag=0,lastX=null;
-  marquee.addEventListener('touchstart',e=>{
+  track.addEventListener('touchstart',e=>{
     lastX=e.touches[0].clientX;
-    marquee.style.animationPlayState='paused';
+    track.style.animationPlayState='paused';
   },{passive:true});
-  marquee.addEventListener('touchmove',e=>{
+  track.addEventListener('touchmove',e=>{
     if(lastX===null)return;
     const x=e.touches[0].clientX;
     drag+=(x-lastX);lastX=x;
-    marquee.style.setProperty('--drag',drag+'px');
+    track.style.setProperty('--drag',drag+'px');
   },{passive:true});
-  marquee.addEventListener('touchend',()=>{
-    lastX=null;marquee.style.animationPlayState='running';
+  track.addEventListener('touchend',()=>{
+    lastX=null;track.style.animationPlayState='running';
   });
 })();
 
