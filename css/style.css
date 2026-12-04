@@ -307,8 +307,6 @@ nav a:hover,nav a.active{background:var(--azur);color:#fff;}
   background:var(--azur);
 }
 #photographie {scroll-margin-top: 150px;}
-/* ---------- web - tant qu'il n'y aura qu'une seule ligne de projet ---------- */
-main.grid {min-height: 50vh;}
 
 /* ---------- lightbox ---------- */
 .lightbox{
